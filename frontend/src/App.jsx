@@ -18,10 +18,10 @@ import {
   getAvailableSlots,
   cancelAppointment,
   markAppointmentCompleted,
+  updateAppointment,
 } from './services/api'
 
 import AppointmentActionModal from './components/appointmentmodal'
-
 import AppointmentFilters from './components/appointmentfilters'
 import AppointmentCard from './components/appointmentcard'
 import AppointmentPagination from './components/appointmentpagination'
@@ -49,6 +49,7 @@ const initialForm = {
 }
 
 const initialFilters = {
+  search: '',
   doctor: '',
   date: '',
   status: '',
@@ -75,8 +76,14 @@ function App() {
   const [totalAppointments, setTotalAppointments] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
 
-  // Modal state
+  // Confirmation modal state
   const [actionModal, setActionModal] = useState(null)
+
+  // Edit appointment state
+  const [editingAppointment, setEditingAppointment] = useState(null)
+  const [editForm, setEditForm] = useState({})
+  const [editLoading, setEditLoading] = useState(false)
+  const [editError, setEditError] = useState('')
 
   // Load appointments with filters and pagination
   const loadAppointments = async (
@@ -92,7 +99,6 @@ function App() {
         page,
       })
 
-      // Handle paginated DRF response
       if (Array.isArray(data)) {
         setAppointments(data)
         setTotalAppointments(data.length)
@@ -109,7 +115,6 @@ function App() {
 
         setTotalPages(calculatedPages)
 
-        // Handle cases where the current page no longer exists
         if (page > calculatedPages) {
           await loadAppointments(activeFilters, calculatedPages)
           return
@@ -159,7 +164,6 @@ function App() {
       } catch (err) {
         if (active) {
           setSlots([])
-
           setError(
             err.message || 'Unable to fetch available slots.'
           )
@@ -225,7 +229,7 @@ function App() {
     }
   }
 
-  // Refresh available slots after a status update
+  // Refresh available slots
   const refreshSlots = async (appointment) => {
     if (
       appointment.doctor !== form.doctor ||
@@ -254,7 +258,7 @@ function App() {
     })
   }
 
-  // Confirm appointment action
+  // Confirm cancellation or completion
   const confirmAppointmentAction = async () => {
     if (!actionModal) return
 
@@ -267,11 +271,9 @@ function App() {
     try {
       if (action === 'cancel') {
         await cancelAppointment(appointment.id)
-
         setListSuccess('Appointment cancelled successfully!')
       } else {
         await markAppointmentCompleted(appointment.id)
-
         setListSuccess(
           'Appointment marked as completed successfully!'
         )
@@ -290,11 +292,80 @@ function App() {
     }
   }
 
-  // Close modal
+  // Close confirmation modal
   const closeActionModal = () => {
     if (updatingId !== null) return
-
     setActionModal(null)
+  }
+
+  // Open edit appointment modal
+  const handleEditAppointment = (appointment) => {
+    setEditingAppointment(appointment)
+
+    setEditForm({
+      patient_name: appointment.patient_name || '',
+      patient_phone: appointment.patient_phone || '',
+      patient_email: appointment.patient_email || '',
+      doctor: appointment.doctor,
+      date: appointment.date,
+      time: appointment.time?.slice(0, 5) || '',
+      reason: appointment.reason || '',
+      status: appointment.status,
+    })
+
+    setEditError('')
+    setListSuccess('')
+  }
+
+  // Handle edit form changes
+  const handleEditChange = (e) => {
+    const { name, value } = e.target
+
+    setEditForm(previous => ({
+      ...previous,
+      [name]: value,
+    }))
+
+    setEditError('')
+  }
+
+  // Save appointment changes
+  const handleSaveEdit = async (e) => {
+    e.preventDefault()
+
+    if (!editingAppointment) return
+
+    setEditLoading(true)
+    setEditError('')
+    setListError('')
+    setListSuccess('')
+
+    try {
+      await updateAppointment(
+        editingAppointment.id,
+        editForm
+      )
+
+      const updatedAppointment = {
+        doctor: editForm.doctor,
+        date: editForm.date,
+      }
+
+      setEditingAppointment(null)
+      setEditForm({})
+
+      setListSuccess('Appointment updated successfully!')
+
+      await loadAppointments(filters, currentPage)
+      await refreshSlots(updatedAppointment)
+
+    } catch (err) {
+      setEditError(
+        err.message || 'Unable to update appointment.'
+      )
+    } finally {
+      setEditLoading(false)
+    }
   }
 
   // Clear filters
@@ -696,6 +767,7 @@ function App() {
                     formatDate={formatDate}
                     updatingId={updatingId}
                     onAction={openActionModal}
+                    onEdit={handleEditAppointment}
                   />
                 ))}
 
@@ -725,6 +797,181 @@ function App() {
         </footer>
 
       </main>
+
+      {/* Edit Appointment Modal */}
+
+      {editingAppointment && (
+        <div className="edit-modal-overlay">
+          <div className="edit-modal">
+
+            <div className="edit-modal-header">
+              <div>
+                <h2>Edit Appointment</h2>
+                <p>Correct patient or appointment information.</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!editLoading) {
+                    setEditingAppointment(null)
+                    setEditForm({})
+                    setEditError('')
+                  }
+                }}
+                disabled={editLoading}
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit}>
+
+              <div className="form-group">
+                <label>Patient Name *</label>
+
+                <input
+                  name="patient_name"
+                  value={editForm.patient_name || ''}
+                  onChange={handleEditChange}
+                  maxLength={150}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Phone Number *</label>
+
+                <input
+                  name="patient_phone"
+                  type="tel"
+                  value={editForm.patient_phone || ''}
+                  onChange={handleEditChange}
+                  minLength={10}
+                  maxLength={13}
+                  pattern="[0-9]{10,13}"
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Email Address</label>
+
+                <input
+                  name="patient_email"
+                  type="email"
+                  value={editForm.patient_email || ''}
+                  onChange={handleEditChange}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Doctor *</label>
+
+                <select
+                  name="doctor"
+                  value={editForm.doctor || ''}
+                  onChange={handleEditChange}
+                  required
+                >
+                  {doctors.map(doctor => (
+                    <option
+                      key={doctor.value}
+                      value={doctor.value}
+                    >
+                      {doctor.label} — {doctor.specialty}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-row">
+
+                <div className="form-group">
+                  <label>Appointment Date *</label>
+
+                  <input
+                    type="date"
+                    name="date"
+                    value={editForm.date || ''}
+                    onChange={handleEditChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Appointment Time *</label>
+
+                  <input
+                    type="time"
+                    name="time"
+                    value={editForm.time || ''}
+                    onChange={handleEditChange}
+                    required
+                  />
+                </div>
+
+              </div>
+
+              <div className="form-group">
+                <label>Reason for Visit</label>
+
+                <textarea
+                  name="reason"
+                  value={editForm.reason || ''}
+                  onChange={handleEditChange}
+                  rows={3}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Appointment Status</label>
+
+                <select
+                  name="status"
+                  value={editForm.status || 'booked'}
+                  onChange={handleEditChange}
+                >
+                  <option value="booked">Booked</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+
+              {editError && (
+                <div className="alert error-alert">
+                  <AlertCircle size={17} />
+                  {editError}
+                </div>
+              )}
+
+              <div className="edit-modal-actions">
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingAppointment(null)
+                    setEditForm({})
+                    setEditError('')
+                  }}
+                  disabled={editLoading}
+                >
+                  Close
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={editLoading}
+                >
+                  {editLoading ? 'Saving...' : 'Save Changes'}
+                </button>
+
+              </div>
+
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Appointment Confirmation Modal */}
 

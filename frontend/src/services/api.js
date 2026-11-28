@@ -80,4 +80,11 @@ export function markAppointmentCompleted(id) {
   })
 }
 
+export function updateAppointment(id, data) {
+    return request(`/api/appointments/${id}/`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    })
+}
+
 

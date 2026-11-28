@@ -4,11 +4,13 @@ import {
     Clock,
     CheckCircle2,
     XCircle,
+    Pencil,
   } from 'lucide-react'
   
   function AppointmentCard({
     appointment,
     onAction,
+    onEdit,
     formatDate,
     updatingId,
   }) {
@@ -57,31 +59,43 @@ import {
           </p>
         )}
   
-        {appointment.status === 'booked' && (
-          <div className="appointment-actions">
+        <div className="appointment-actions">
   
-            <button
-              type="button"
-              className="complete-button"
-              onClick={() => onAction(appointment, 'complete')}
-              disabled={updatingId === appointment.id}
-            >
-              <CheckCircle2 size={15} />
-              Mark Completed
-            </button>
+          <button
+            type="button"
+            className="edit-button"
+            onClick={() => onEdit(appointment)}
+            disabled={updatingId === appointment.id}
+          >
+            <Pencil size={15} />
+            Edit Appointment
+          </button>
   
-            <button
-              type="button"
-              className="cancel-button"
-              onClick={() => onAction(appointment, 'cancel')}
-              disabled={updatingId === appointment.id}
-            >
-              <XCircle size={15} />
-              Cancel Appointment
-            </button>
+          {appointment.status === 'booked' && (
+            <>
+              <button
+                type="button"
+                className="complete-button"
+                onClick={() => onAction(appointment, 'complete')}
+                disabled={updatingId === appointment.id}
+              >
+                <CheckCircle2 size={15} />
+                Mark Completed
+              </button>
   
-          </div>
-        )}
+              <button
+                type="button"
+                className="cancel-button"
+                onClick={() => onAction(appointment, 'cancel')}
+                disabled={updatingId === appointment.id}
+              >
+                <XCircle size={15} />
+                Cancel Appointment
+              </button>
+            </>
+          )}
+  
+        </div>
   
       </div>
     )

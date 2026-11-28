@@ -5,28 +5,34 @@ function AppointmentFilters({
     doctors,
     onClear,
   }) {
+    const updateFilter = (key, value) => {
+      setFilters(previous => ({
+        ...previous,
+        [key]: value,
+      }))
+    }
+  
     return (
       <div className="appointment-filters">
+        <div className="filter-group">
+          <label>Search Patient</label>
+          <input
+            type="text"
+            placeholder="Patient name or phone number"
+            value={filters.search || ''}
+            onChange={e => updateFilter('search', e.target.value)}
+          />
+        </div>
   
         <div className="filter-group">
           <label>Doctor</label>
-  
           <select
             value={filters.doctor}
-            onChange={(e) =>
-              setFilters(previous => ({
-                ...previous,
-                doctor: e.target.value,
-              }))
-            }
+            onChange={e => updateFilter('doctor', e.target.value)}
           >
             <option value="">All Doctors</option>
-  
             {doctors.map(doctor => (
-              <option
-                key={doctor.value}
-                value={doctor.value}
-              >
+              <option key={doctor.value} value={doctor.value}>
                 {doctor.label}
               </option>
             ))}
@@ -35,30 +41,18 @@ function AppointmentFilters({
   
         <div className="filter-group">
           <label>Date</label>
-  
           <input
             type="date"
             value={filters.date}
-            onChange={(e) =>
-              setFilters(previous => ({
-                ...previous,
-                date: e.target.value,
-              }))
-            }
+            onChange={e => updateFilter('date', e.target.value)}
           />
         </div>
   
         <div className="filter-group">
           <label>Status</label>
-  
           <select
             value={filters.status}
-            onChange={(e) =>
-              setFilters(previous => ({
-                ...previous,
-                status: e.target.value,
-              }))
-            }
+            onChange={e => updateFilter('status', e.target.value)}
           >
             <option value="">All Statuses</option>
             <option value="booked">Booked</option>
@@ -74,7 +68,6 @@ function AppointmentFilters({
         >
           Clear Filters
         </button>
-  
       </div>
     )
   }

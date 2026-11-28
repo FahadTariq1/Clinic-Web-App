@@ -129,7 +129,7 @@ function AppointmentActionModal({
           <div className="modal-warning">
             <AlertTriangle size={17} />
             <span>
-              The appointment status will change to Cancelled.
+              The appointment status will be updated to Cancelled.
             </span>
           </div>
         )}

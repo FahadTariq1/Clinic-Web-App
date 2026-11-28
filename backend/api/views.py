@@ -1,5 +1,6 @@
 
 from datetime import datetime, time, timedelta
+from django.db.models import Q
 
 from django.db import IntegrityError, transaction
 
@@ -21,49 +22,29 @@ class AppointmentViewSet(viewsets.ModelViewSet):
     queryset = Appointment.objects.all()
     serializer_class = AppointmentSerializer
 
-    # Filter appointments by doctor, date, and status
     def get_queryset(self):
-
         queryset = Appointment.objects.all()
 
         doctor = self.request.query_params.get("doctor")
-        appointment_date = self.request.query_params.get("date")
-        appointment_status = self.request.query_params.get("status")
+        date = self.request.query_params.get("date")
+        status = self.request.query_params.get("status")
+        search = self.request.query_params.get("search")
 
-        # Doctor filter
         if doctor:
-            valid_doctors = dict(Appointment.Doctor.choices)
-
-            if doctor not in valid_doctors:
-                raise ValidationError({
-                    "doctor": "Invalid doctor selected."
-                })
-
             queryset = queryset.filter(doctor=doctor)
 
-        # Date filter
-        if appointment_date:
-            try:
-                validated_date = serializers.DateField().run_validation(
-                    appointment_date
-                )
-            except ValidationError:
-                raise ValidationError({
-                    "date": "Please provide a valid date in YYYY-MM-DD format."
-                })
+        if date:
+            queryset = queryset.filter(date=date)
 
-            queryset = queryset.filter(date=validated_date)
+        if status:
+            queryset = queryset.filter(status=status)
 
-        # Status filter
-        if appointment_status:
-            valid_statuses = dict(Appointment.Status.choices)
-
-            if appointment_status not in valid_statuses:
-                raise ValidationError({
-                    "status": "Invalid appointment status."
-                })
-
-            queryset = queryset.filter(status=appointment_status)
+        # Search by patient name or phone number
+        if search:
+            queryset = queryset.filter(
+                Q(patient_name__icontains=search) |
+                Q(patient_phone__icontains=search)
+            )
 
         return queryset
 
