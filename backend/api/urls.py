@@ -1,7 +1,16 @@
-from django.urls import path
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
 
-from .views import HealthCheckView
+from .views import AppointmentViewSet
+
+router = DefaultRouter()
+
+router.register(
+    "appointments",
+    AppointmentViewSet,
+    basename="appointment"
+)
 
 urlpatterns = [
-    path('health/', HealthCheckView.as_view(), name='health'),
+    path("", include(router.urls)),
 ]
