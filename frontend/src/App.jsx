@@ -10,6 +10,7 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertCircle,
+  Clock,
 } from 'lucide-react'
 
 import {
@@ -307,8 +308,6 @@ function App() {
       patient_phone: appointment.patient_phone || '',
       patient_email: appointment.patient_email || '',
       doctor: appointment.doctor,
-      date: appointment.date,
-      time: appointment.time?.slice(0, 5) || '',
       reason: appointment.reason || '',
       status: appointment.status,
     })
@@ -335,20 +334,62 @@ function App() {
 
     if (!editingAppointment) return
 
+    const patientName = editForm.patient_name.trim()
+    const patientPhone = editForm.patient_phone.trim()
+    const patientEmail = editForm.patient_email.trim()
+
+    // Patient name validation
+    if (!patientName) {
+      setEditError('Patient name is required.')
+      return
+    }
+
+    // Phone validation
+    if (!/^[0-9]{10,13}$/.test(patientPhone)) {
+      setEditError(
+        'Phone number must contain 10 to 13 digits only.'
+      )
+      return
+    }
+
+    // Email validation
+    if (
+      patientEmail &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patientEmail)
+    ) {
+      setEditError('Please enter a valid email address.')
+      return
+    }
+
+    if (!editForm.doctor) {
+      setEditError('Please select a doctor.')
+      return
+    }
+
     setEditLoading(true)
     setEditError('')
     setListError('')
     setListSuccess('')
 
     try {
+      // Date and time are intentionally excluded.
+      const updatedData = {
+        patient_name: patientName,
+        patient_phone: patientPhone,
+        patient_email: patientEmail,
+        doctor: editForm.doctor,
+        reason: editForm.reason.trim(),
+        status: editForm.status,
+      }
+
       await updateAppointment(
         editingAppointment.id,
-        editForm
+        updatedData
       )
 
       const updatedAppointment = {
         doctor: editForm.doctor,
-        date: editForm.date,
+        date: editingAppointment.date,
       }
 
       setEditingAppointment(null)
@@ -366,6 +407,15 @@ function App() {
     } finally {
       setEditLoading(false)
     }
+  }
+
+  // Close edit modal
+  const closeEditModal = () => {
+    if (editLoading) return
+
+    setEditingAppointment(null)
+    setEditForm({})
+    setEditError('')
   }
 
   // Clear filters
@@ -801,31 +851,43 @@ function App() {
       {/* Edit Appointment Modal */}
 
       {editingAppointment && (
-        <div className="edit-modal-overlay">
-          <div className="edit-modal">
+        <div
+          className="edit-modal-overlay"
+          onMouseDown={(e) => {
+            if (
+              e.target === e.currentTarget &&
+              !editLoading
+            ) {
+              closeEditModal()
+            }
+          }}
+        >
+          <div
+            className="edit-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-modal-title"
+          >
 
             <div className="edit-modal-header">
               <div>
-                <h2>Edit Appointment</h2>
-                <p>Correct patient or appointment information.</p>
+                <h2 id="edit-modal-title">Edit Appointment</h2>
+                <p>Update patient and appointment information.</p>
               </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  if (!editLoading) {
-                    setEditingAppointment(null)
-                    setEditForm({})
-                    setEditError('')
-                  }
-                }}
+                onClick={closeEditModal}
                 disabled={editLoading}
+                aria-label="Close edit modal"
               >
                 ×
               </button>
             </div>
 
             <form onSubmit={handleSaveEdit}>
+
+              {/* Patient Name */}
 
               <div className="form-group">
                 <label>Patient Name *</label>
@@ -834,10 +896,13 @@ function App() {
                   name="patient_name"
                   value={editForm.patient_name || ''}
                   onChange={handleEditChange}
+                  placeholder="Enter full name"
                   maxLength={150}
                   required
                 />
               </div>
+
+              {/* Phone */}
 
               <div className="form-group">
                 <label>Phone Number *</label>
@@ -847,12 +912,16 @@ function App() {
                   type="tel"
                   value={editForm.patient_phone || ''}
                   onChange={handleEditChange}
+                  placeholder="03001234567"
                   minLength={10}
                   maxLength={13}
                   pattern="[0-9]{10,13}"
+                  title="Phone number must contain 10 to 13 digits."
                   required
                 />
               </div>
+
+              {/* Email */}
 
               <div className="form-group">
                 <label>Email Address</label>
@@ -862,8 +931,11 @@ function App() {
                   type="email"
                   value={editForm.patient_email || ''}
                   onChange={handleEditChange}
+                  placeholder="patient@email.com"
                 />
               </div>
+
+              {/* Doctor */}
 
               <div className="form-group">
                 <label>Doctor *</label>
@@ -885,33 +957,45 @@ function App() {
                 </select>
               </div>
 
+              {/* Read-only Appointment Details */}
+
               <div className="form-row">
 
                 <div className="form-group">
-                  <label>Appointment Date *</label>
+                  <label>Appointment Date</label>
 
-                  <input
-                    type="date"
-                    name="date"
-                    value={editForm.date || ''}
-                    onChange={handleEditChange}
-                    required
-                  />
+                  <div className="input-icon">
+                    <CalendarDays size={17} />
+
+                    <input
+                      type="text"
+                      value={formatDate(editingAppointment.date)}
+                      readOnly
+                      disabled
+                    />
+                  </div>
                 </div>
 
                 <div className="form-group">
-                  <label>Appointment Time *</label>
+                  <label>Appointment Time</label>
 
-                  <input
-                    type="time"
-                    name="time"
-                    value={editForm.time || ''}
-                    onChange={handleEditChange}
-                    required
-                  />
+                  <div className="input-icon">
+                    <Clock size={17} />
+
+                    <input
+                      type="text"
+                      value={
+                        editingAppointment.time?.slice(0, 5) || ''
+                      }
+                      readOnly
+                      disabled
+                    />
+                  </div>
                 </div>
 
               </div>
+
+              {/* Reason */}
 
               <div className="form-group">
                 <label>Reason for Visit</label>
@@ -920,9 +1004,12 @@ function App() {
                   name="reason"
                   value={editForm.reason || ''}
                   onChange={handleEditChange}
+                  placeholder="Enter reason for visit..."
                   rows={3}
                 />
               </div>
+
+              {/* Status */}
 
               <div className="form-group">
                 <label>Appointment Status</label>
@@ -938,6 +1025,8 @@ function App() {
                 </select>
               </div>
 
+              {/* Error */}
+
               {editError && (
                 <div className="alert error-alert">
                   <AlertCircle size={17} />
@@ -945,15 +1034,13 @@ function App() {
                 </div>
               )}
 
+              {/* Actions */}
+
               <div className="edit-modal-actions">
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setEditingAppointment(null)
-                    setEditForm({})
-                    setEditError('')
-                  }}
+                  onClick={closeEditModal}
                   disabled={editLoading}
                 >
                   Close
